@@ -225,6 +225,8 @@ public class PartyController : MonoBehaviour
 
 	private bool IsGrounded()
 	{
+		Debug.DrawRay(transform.position + (Vector3.up), Vector3.down * groundCheckLength);
+
 		if (Physics.Raycast(transform.position + (Vector3.up), Vector3.down, groundCheckLength, whatIsGround))
 		{
 			return true;

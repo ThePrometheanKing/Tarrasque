@@ -2,262 +2,288 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Playables;
 
 public class CoopInputManager : MonoBehaviour
 {
 	[Header("Player")]
 	[SerializeField] private GameObject playerPrefab;
 
-	[Header("Player Indentification")]
+	[Header("Player Identification")]
 	[SerializeField]
-	private List<PlayerIndentification> playerKingdoms = new List<PlayerIndentification>();
+	private List<PlayerIndentification> playerKingdoms = new();
 
 	[Header("Spawn Positions")]
-	[SerializeField] private List<Transform> spawnPositions = new List<Transform>();
+	[SerializeField]
+	private List<Transform> spawnPositions = new();
 
-	private List<Gamepad> assignedGamepads = new List<Gamepad>();
-	private List<PlayerData> playerDataList = new List<PlayerData>();
+	private readonly List<Gamepad> assignedGamepads = new();
+	private readonly Dictionary<Gamepad, PlayerIndentification> playerKingdomMap = new();
+	private readonly List<PlayerData> playerDataList = new();
 
 	public bool hasGameStarted;
 
 	private PlayerInputManager playerInputManager;
-	private UIManager uiManager;
-	private ArenaCamera arenaCamera;
 	private UIPlayerJoin playerJoin;
+	private ArenaCamera arenaCamera;
 
 	public static CoopInputManager Instance;
 
 	private void Awake()
 	{
 		Instance = this;
+
 		playerInputManager = GetComponent<PlayerInputManager>();
+
+		QualitySettings.vSyncCount = 0;
+		Application.targetFrameRate = 120;
 	}
 
 	private void Start()
 	{
-		uiManager = UIManager.Instance;
-		arenaCamera = ArenaCamera.Instance;
 		playerJoin = UIPlayerJoin.Instance;
+		arenaCamera = ArenaCamera.Instance;
 	}
 
 	private void Update()
 	{
 		if (hasGameStarted)
-		{
 			return;
-		}
 
-		if (playerInputManager.playerCount == playerInputManager.maxPlayerCount)
-		{
-			return;
-		}
-
-		PlayerAttempsToJoin();
-
-		AttemptToStartGame();
-
-		PlayerAttemptsToLeave();
-
-		if (assignedGamepads.Count < 4)
-		{
-			PlayerAttemptsToChangeColor();
-		}
+		HandlePlayerJoin();
+		HandlePlayerLeave();
+		HandleColorChange();
+		HandleGameStart();
 	}
 
-	private void PlayerAttempsToJoin()
-	{
-		if (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame)
-		{
-			var current = Gamepad.current;
+	// =========================================================
+	// JOIN
+	// =========================================================
 
-			if (assignedGamepads.Contains(current))
+	private void HandlePlayerJoin()
+	{
+		foreach (var gamepad in Gamepad.all)
+		{
+			if (!gamepad.buttonSouth.wasPressedThisFrame)
+				continue;
+
+			if (assignedGamepads.Contains(gamepad))
+				continue;
+
+			if (assignedGamepads.Count >= playerInputManager.maxPlayerCount)
 				return;
 
-			assignedGamepads.Add(current);
+			PlayerIndentification kingdom = GetFirstAvailableKingdom();
 
-			int index = assignedGamepads.Count - 1;
-			string playerName = "P" + assignedGamepads.Count;
+			if (kingdom == null)
+			{
+				Debug.LogWarning("No available kingdoms.");
+				return;
+			}
 
-			var kingdom = GetNextUnassignedPlayerKingdom(playerKingdoms[0]);
+			assignedGamepads.Add(gamepad);
+			playerKingdomMap.Add(gamepad, kingdom);
+
 			kingdom.isAssigned = true;
 
-			playerJoin.NewPlayerJoined(playerName, current, kingdom);
+			string playerName = $"P{assignedGamepads.Count}";
+
+			playerJoin.NewPlayerJoined(playerName, gamepad, kingdom);
 		}
 	}
 
-	public List<Gamepad> GetAssignedGamepads()
-	{
-		return assignedGamepads;
-	}
+	// =========================================================
+	// LEAVE
+	// =========================================================
 
-	private void AttemptToStartGame()
+	private void HandlePlayerLeave()
 	{
-		if (Gamepad.current != null && Gamepad.current.startButton.wasReleasedThisFrame && assignedGamepads.Count > 0 && assignedGamepads.Contains(Gamepad.current))
+		foreach (var gamepad in assignedGamepads.ToArray())
 		{
-			if (!Application.isEditor && assignedGamepads.Count < 2 && !GameDebug.AllowSinglePlayerStart)
-			{
-				return;
-			}
+			if (!gamepad.buttonEast.wasReleasedThisFrame)
+				continue;
 
-			hasGameStarted = true;
+			if (!playerKingdomMap.ContainsKey(gamepad))
+				continue;
 
-			List<PlayerIndentification> kingdomsToSpawn = new List<PlayerIndentification>();
+			PlayerIndentification kingdom = playerKingdomMap[gamepad];
 
-			foreach (var kingdom in playerKingdoms)
-			{
-				if (kingdom.isAssigned)
-				{
-					kingdomsToSpawn.Add(kingdom);
-				}
-			}
+			kingdom.isAssigned = false;
 
-			for (int i = 0; i < assignedGamepads.Count; i++)
-			{
-				SpawnPlayer(assignedGamepads[i], kingdomsToSpawn[i]);
-			}
+			playerJoin.PlayerLeft(gamepad);
 
-			CrowdColourManager.Instance.AssignRandomColors();
+			assignedGamepads.Remove(gamepad);
+			playerKingdomMap.Remove(gamepad);
 
-			playerJoin.DeactivateJoinPanel();
+			break;
 		}
 	}
 
-	private void PlayerAttemptsToLeave()
+	// =========================================================
+	// COLOR CHANGE
+	// =========================================================
+
+	private void HandleColorChange()
 	{
-		if (Gamepad.current != null && Gamepad.current.buttonEast.wasReleasedThisFrame && assignedGamepads.Count > 0 && assignedGamepads.Contains(Gamepad.current))
+		foreach (var gamepad in assignedGamepads)
 		{
-			playerJoin.PlayerLeft(Gamepad.current).isAssigned = false;
-			assignedGamepads.Remove(Gamepad.current);
-		}
-	}
-
-	private void PlayerAttemptsToChangeColor()
-	{
-		if (Gamepad.current != null && (Gamepad.current.leftShoulder.wasReleasedThisFrame || Gamepad.current.dpad.left.wasReleasedThisFrame) && assignedGamepads.Count > 0 && assignedGamepads.Contains(Gamepad.current))
-		{
-			PlayerIndentification currentKingdom = playerJoin.GetPlayerByGamepad(Gamepad.current).GetPlayerKingdom();
-
-			PlayerIndentification newKingdom = GetPreviousUnassignedPlayerKingdom(currentKingdom);
-
-			if (newKingdom != null)
+			if (gamepad.rightShoulder.wasReleasedThisFrame ||
+				gamepad.dpad.right.wasReleasedThisFrame)
 			{
-				currentKingdom.isAssigned = false;
-
-				playerJoin.PlayerChangedKingdom(Gamepad.current, newKingdom);
-
-				newKingdom.isAssigned = true;
+				ChangeColor(gamepad, 1);
 			}
-			else
+
+			if (gamepad.leftShoulder.wasReleasedThisFrame ||
+				gamepad.dpad.left.wasReleasedThisFrame)
 			{
-				PlayerIndentification newKingdomFromZero = GetPreviousUnassignedPlayerKingdom(playerKingdoms[playerKingdoms.Count - 1]);
-
-				currentKingdom.isAssigned = false;
-
-				playerJoin.PlayerChangedKingdom(Gamepad.current, newKingdomFromZero);
-
-				newKingdomFromZero.isAssigned = true;
-			}
-		}
-
-		if (Gamepad.current != null && (Gamepad.current.rightShoulder.wasReleasedThisFrame || Gamepad.current.dpad.right.wasReleasedThisFrame) && assignedGamepads.Count > 0 && assignedGamepads.Contains(Gamepad.current))
-		{
-			PlayerIndentification currentKingdom = playerJoin.GetPlayerByGamepad(Gamepad.current).GetPlayerKingdom();
-
-			PlayerIndentification newKingdom = GetNextUnassignedPlayerKingdom(currentKingdom);
-
-			if (newKingdom != null)
-			{
-				currentKingdom.isAssigned = false;
-
-				playerJoin.PlayerChangedKingdom(Gamepad.current, newKingdom);
-
-				newKingdom.isAssigned = true;
-			}
-			else
-			{
-				PlayerIndentification newKingdomFromZero = GetNextUnassignedPlayerKingdom(playerKingdoms[0]);
-
-				currentKingdom.isAssigned = false;
-
-				playerJoin.PlayerChangedKingdom(Gamepad.current, newKingdomFromZero);
-
-				newKingdomFromZero.isAssigned = true;
+				ChangeColor(gamepad, -1);
 			}
 		}
 	}
 
-	private PlayerIndentification GetNextUnassignedPlayerKingdom(PlayerIndentification currentKingdom)
+	private void ChangeColor(Gamepad gamepad, int direction)
 	{
-		int startingIndex = 0;
+		if (!playerKingdomMap.ContainsKey(gamepad))
+			return;
 
-		if (playerKingdoms.IndexOf(currentKingdom) == playerKingdoms.Count - 1)
-		{
-			startingIndex = 0;
-		}
-		else
-		{
-			startingIndex = playerKingdoms.IndexOf(currentKingdom);
-		}
+		PlayerIndentification currentKingdom = playerKingdomMap[gamepad];
 
-		for (int i = startingIndex; i < playerKingdoms.Count; i++)
-		{
-			if (!playerKingdoms[i].isAssigned)
-			{
-				return playerKingdoms[i];
-			}
-		}
+		PlayerIndentification newKingdom =
+			GetNextAvailableKingdom(currentKingdom, direction);
 
-		return null;
+		if (newKingdom == null)
+			return;
+
+		// Unassign old
+		currentKingdom.isAssigned = false;
+
+		// Assign new
+		newKingdom.isAssigned = true;
+
+		// Update map
+		playerKingdomMap[gamepad] = newKingdom;
+
+		// Update UI
+		playerJoin.PlayerChangedKingdom(gamepad, newKingdom);
 	}
 
-	private PlayerIndentification GetPreviousUnassignedPlayerKingdom(PlayerIndentification currentKingdom)
+	// =========================================================
+	// START GAME
+	// =========================================================
+
+	private void HandleGameStart()
 	{
-		int startingIndex = 0;
-
-		if (playerKingdoms.IndexOf(currentKingdom) == 0)
+		foreach (var gamepad in assignedGamepads)
 		{
-			startingIndex = playerKingdoms.Count - 1;
-		}
-		else
-		{
-			startingIndex = playerKingdoms.IndexOf(currentKingdom);
-		}
+			if (!gamepad.startButton.wasReleasedThisFrame)
+				continue;
 
-		for (int i = startingIndex; i >= 0; i--)
-		{
-			if (!playerKingdoms[i].isAssigned)
-			{
-				return playerKingdoms[i];
-			}
+			StartGame();
+			break;
 		}
-
-		return null;
 	}
 
-	private void SpawnPlayer(Gamepad current, PlayerIndentification newKingdom)
+	private void StartGame()
 	{
-		var player = PlayerInput.Instantiate(playerPrefab, controlScheme: "Gamepad", pairWithDevice: current);
-		int index = assignedGamepads.IndexOf(current);
+		if (assignedGamepads.Count <= 1)
+			return;
 
-		var rb = player.GetComponent<Rigidbody>();
-		rb.position = spawnPositions[index].position;
-		player.gameObject.name = "Player" + (index + 1);
+		hasGameStarted = true;
 
-		var data = player.GetComponent<PlayerData>();
+		for (int i = 0; i < assignedGamepads.Count; i++)
+		{
+			Gamepad gamepad = assignedGamepads[i];
 
-		data.SetPlayerIndex(index + 1);
-		data.SetPlayerColor(newKingdom);
-		data.SetSpawnPos(spawnPositions[index].position);
-		data.SetPlayerEmblem(newKingdom.inGameEmblem, newKingdom.inGameBox);
+			PlayerIndentification kingdom = playerKingdomMap[gamepad];
+
+			SpawnPlayer(gamepad, kingdom, i);
+		}
+
+		CrowdColourManager.Instance.AssignRandomColors();
+
+		playerJoin.DeactivateJoinPanel();
+	}
+
+	// =========================================================
+	// SPAWN
+	// =========================================================
+
+	private void SpawnPlayer(
+		Gamepad gamepad,
+		PlayerIndentification kingdom,
+		int playerIndex)
+	{
+		var player = PlayerInput.Instantiate(
+			playerPrefab,
+			controlScheme: "Gamepad",
+			pairWithDevice: gamepad);
+
+		player.name = $"Player{playerIndex + 1}";
+
+		Rigidbody rb = player.GetComponent<Rigidbody>();
+
+		rb.position = spawnPositions[playerIndex].position;
+
+		PlayerData data = player.GetComponent<PlayerData>();
+
+		data.SetPlayerIndex(playerIndex + 1);
+
+		data.SetPlayerColor(kingdom);
+
+		data.SetSpawnPos(spawnPositions[playerIndex].position);
+
+		data.SetPlayerEmblem(
+			kingdom.inGameEmblem,
+			kingdom.inGameBox);
 
 		playerDataList.Add(data);
-
-		//uiManager.AddPlayerElementUI(data, index);
 
 		arenaCamera.AddActivePlayer(player.transform);
 
 		CrowdColourManager.Instance.AddNewPlayerData(data);
 	}
+
+	// =========================================================
+	// KINGDOM HELPERS
+	// =========================================================
+
+	private PlayerIndentification GetFirstAvailableKingdom()
+	{
+		foreach (var kingdom in playerKingdoms)
+		{
+			if (!kingdom.isAssigned)
+				return kingdom;
+		}
+
+		return null;
+	}
+
+	private PlayerIndentification GetNextAvailableKingdom(
+		PlayerIndentification current,
+		int direction)
+	{
+		int currentIndex = playerKingdoms.IndexOf(current);
+
+		for (int i = 1; i < playerKingdoms.Count; i++)
+		{
+			int index =
+				(currentIndex + (i * direction) + playerKingdoms.Count)
+				% playerKingdoms.Count;
+
+			PlayerIndentification kingdom = playerKingdoms[index];
+
+			if (!kingdom.isAssigned)
+			{
+				return kingdom;
+			}
+		}
+
+		return null;
+	}
+
+	// =========================================================
+	// PLAYER CONTROL
+	// =========================================================
 
 	public void EnablePlayerControllers()
 	{
@@ -278,6 +304,11 @@ public class CoopInputManager : MonoBehaviour
 	public void GameHasEnded()
 	{
 		hasGameStarted = false;
+	}
+
+	public List<Gamepad> GetAssignedGamepads()
+	{
+		return assignedGamepads;
 	}
 }
 

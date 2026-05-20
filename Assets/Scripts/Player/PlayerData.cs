@@ -120,6 +120,8 @@ public class PlayerData : MonoBehaviour
 	{
 		isDead = true;
 
+		harpoon.PauseCollisions();
+
 		StopAllCoroutines();
 
 		HideMesh();

@@ -341,7 +341,7 @@ MonoBehaviour:
   autoBreakOutTime: 3
   autoBreakForce: 15
   downwardForce: 5
-  groundCheckLength: 1.1
+  groundCheckLength: 2.1
   whatIsGround:
     serializedVersion: 2
     m_Bits: 512

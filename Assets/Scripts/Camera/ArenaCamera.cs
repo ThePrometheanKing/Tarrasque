@@ -106,7 +106,7 @@ public class ArenaCamera : MonoBehaviour
 
 		if (playerPosition.z > mapBoundsZ * 0.5f || playerPosition.z < -mapBoundsZ * 0.5f)
 		{
-			Debug.Log("Player too far in X");
+			Debug.Log("Player too far in Z");
 			return true;
 		}
 

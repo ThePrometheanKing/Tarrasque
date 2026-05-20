@@ -337,7 +337,7 @@ public class PartyHarpoon : MonoBehaviour
 
 	private void OnCollisionEnter(Collision collision)
 	{
-		if (playerData.GetPlayerController().GetIsHarpooned())
+		if (playerData.GetPlayerController().GetIsHarpooned() || playerData.GetPlayerIsDead())
 		{
 			return;
 		}
@@ -369,19 +369,33 @@ public class PartyHarpoon : MonoBehaviour
 			{
 				HarpoonReturn();
 				PauseCollisions();
+
 				return;
 			}
 
 			if (collision.collider.GetComponent<PartyHarpoon>().isAttached)
 			{
 				//if other harpoon is attached, bounce that player back
+
+				if (isAttached && transform.position != Vector3.zero)
+				{
+					HarpoonReturn();
+					Debug.Log("Illegal collision");
+					return;
+				}
+
 				Vector3 dir = collision.transform.position - transform.position;
 
-				collision.collider.GetComponent<PartyHarpoon>().GetPlayerCollisionManager().BounceInDirectionAtMaxSpeed(dir);
+				if (!collision.gameObject.GetComponent<PartyHarpoon>().GetPlayerData().GetPlayerIsInvincible())
+				{
+					collision.collider.GetComponent<PartyHarpoon>().GetPlayerCollisionManager().BounceInDirectionAtMaxSpeed(dir);
+					Debug.Log("collision while other player has harpoon attached and is not invincible: " + transform.position);
+				}
 			}
 			else
 			{
 				//if this mid air harpoon hits another harpoon (regardless of if mid air or attached), return this harpoon to caster
+
 				HarpoonReturn();
 			}
 
