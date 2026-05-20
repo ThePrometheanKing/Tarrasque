@@ -338,7 +338,7 @@ MonoBehaviour:
   BreakSpeed: 25
   breakRotationMultiplier: 2.1
   runInObject: {fileID: 8860642741411360393, guid: e97292962296e9c47bc8757e12c735ee, type: 3}
-  autoBreakOutTime: 300
+  autoBreakOutTime: 3
   autoBreakForce: 15
   downwardForce: 5
   groundCheckLength: 1.1
@@ -370,6 +370,7 @@ MonoBehaviour:
   minParryDistance: 0.3
   parryCollider: {fileID: 7029579201483365453}
   parryVisual: {fileID: 4290267134052318581}
+  wasJustBouncedBackFromShield: 0
 --- !u!114 &892681637485270036
 MonoBehaviour:
   m_ObjectHideFlags: 0

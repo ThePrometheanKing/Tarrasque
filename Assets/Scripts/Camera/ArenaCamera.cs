@@ -5,13 +5,20 @@ public class ArenaCamera : MonoBehaviour
 {
 	[SerializeField]
 	private List<Transform> activePlayers = new List<Transform>();
+
+	[Header("Camera")]
 	[SerializeField]
 	private float cameraBoundsX;
 	[SerializeField]
 	private float cameraBoundsZ;
-
 	[SerializeField]
 	private float followSpeed;
+
+	[Header("Map Bounds")]
+	[SerializeField]
+	private float mapBoundsX;
+	[SerializeField]
+	private float mapBoundsZ;
 
 	public static ArenaCamera Instance;
 
@@ -89,9 +96,31 @@ public class ArenaCamera : MonoBehaviour
 		transform.position = Vector3.Lerp(transform.position, center, followSpeed * Time.deltaTime);
 	}
 
+	public bool CalculateIfPlayerOutOfBounds(Vector3 playerPosition)
+	{
+		if (playerPosition.x > mapBoundsX * 0.5f || playerPosition.x < -mapBoundsX * 0.5f)
+		{
+			Debug.Log("Player too far in X");
+			return true;
+		}
+
+		if (playerPosition.z > mapBoundsZ * 0.5f || playerPosition.z < -mapBoundsZ * 0.5f)
+		{
+			Debug.Log("Player too far in X");
+			return true;
+		}
+
+		return false;
+	}
+
 	private void OnDrawGizmos()
 	{
+		Gizmos.color = Color.white;
 		Vector3 cameraBounds = new Vector3(cameraBoundsX, 1f, cameraBoundsZ);
 		Gizmos.DrawWireCube(Vector3.zero, cameraBounds);
+
+		Gizmos.color = Color.red;
+		Vector3 mapBounds = new Vector3(mapBoundsX, 1f, mapBoundsZ);
+		Gizmos.DrawWireCube(Vector3.zero, mapBounds);
 	}
 }

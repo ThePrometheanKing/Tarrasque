@@ -6744,6 +6744,14 @@ PrefabInstance:
       value: 60
       objectReference: {fileID: 0}
     - target: {fileID: 6815521502381466590, guid: bc2f400a6a7442f448297033b729efeb, type: 3}
+      propertyPath: mapBoundsX
+      value: 75
+      objectReference: {fileID: 0}
+    - target: {fileID: 6815521502381466590, guid: bc2f400a6a7442f448297033b729efeb, type: 3}
+      propertyPath: mapBoundsZ
+      value: 48
+      objectReference: {fileID: 0}
+    - target: {fileID: 6815521502381466590, guid: bc2f400a6a7442f448297033b729efeb, type: 3}
       propertyPath: followSpeed
       value: 0.2
       objectReference: {fileID: 0}

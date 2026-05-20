@@ -58,6 +58,7 @@ public class PartyController : MonoBehaviour
 	private PartyHarpoon enemyHarpoon;
 	private ParticleSystem dust;
 	private ParticleSystemRenderer dustRenderer;
+	private ArenaCamera arenaCamera;
 
 	private Vector2 moveInput;
 
@@ -70,6 +71,7 @@ public class PartyController : MonoBehaviour
 		dust = GetComponentInChildren<ParticleSystem>();
 		dustRenderer = dust.GetComponent<ParticleSystemRenderer>();
 		characterAnimator = GetComponentInChildren<Animator>();
+		arenaCamera = ArenaCamera.Instance;
 
 		foreach (var particle in particleList)
 		{
@@ -110,6 +112,15 @@ public class PartyController : MonoBehaviour
 		RotatePlayer();
 
 		SpeedLimiter();
+
+		if (!isHarpooned)
+		{
+			if (arenaCamera.CalculateIfPlayerOutOfBounds(rb.position))
+			{
+				Debug.Log("Player left bounds and thus was respawned at the center");
+				playerData.ResetRigidBody();
+			}
+		}
 	}
 
 	#region Input

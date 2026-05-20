@@ -179,7 +179,7 @@ public class PlayerData : MonoBehaviour
 		//uiManager.UpdatePlayerElementUI(playerIndex, playerRoundKills);
 	}
 
-	private void ResetRigidBody()
+	public void ResetRigidBody()
 	{
 		rb.isKinematic = false;
 		rb.linearVelocity = Vector3.zero;
